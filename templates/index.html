@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>huff — Huffman Compression Tool</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --ok: #34d399;
+      --err: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3rem;
+    }
+    header {
+      margin-bottom: 1.75rem;
+    }
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.25rem;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+    .card h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.15rem;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    input[type="file"], textarea {
+      width: 100%;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.75rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+    textarea {
+      font-family: var(--mono);
+      resize: vertical;
+      min-height: 92px;
+    }
+    .row {
+      margin-top: 0.85rem;
+    }
+    .inline-check {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-top: 0.75rem;
+      cursor: pointer;
+    }
+    .inline-check input { width: auto; }
+    button, .btn {
+      display: inline-block;
+      margin-top: 0.9rem;
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 8px;
+      padding: 0.55rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    button:hover, .btn:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .divider {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin: 0.75rem 0;
+    }
+    .result {
+      margin-top: 1rem;
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      display: none;
+    }
+    .result.visible { display: block; }
+    .result.error { border-color: var(--err); color: var(--err); }
+    .badge {
+      display: inline-block;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--ok);
+      margin-left: 0.4rem;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.4rem 1rem;
+      margin: 0.5rem 0 0.75rem;
+      font-family: var(--mono);
+      font-size: 0.83rem;
+    }
+    .stats span { color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.85rem;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.35rem 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .table-wrap {
+      max-height: 240px;
+      overflow: auto;
+      margin-top: 0.5rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Huffman Compression Tool</h1>
+      <p class="subtitle">Lossless compression &amp; decompression powered by <code>huff.py</code> (min-heap + binary tree + bit packing)</p>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Compress</h2>
+        <form id="compress-form">
+          <label for="compress-file">Upload any file</label>
+          <input id="compress-file" name="file" type="file">
+
+          <div class="divider">— or paste UTF-8 text —</div>
+
+          <label for="compress-text">Text input</label>
+          <textarea id="compress-text" name="text" placeholder="Type or paste text to compress..."></textarea>
+
+          <label class="inline-check">
+            <input id="verify-check" type="checkbox" checked>
+            Verify byte-for-byte round trip before download
+          </label>
+
+          <button id="compress-btn" type="submit">Compress to .huf</button>
+        </form>
+        <div id="compress-result" class="result"></div>
+      </section>
+
+      <section class="card">
+        <h2>Decompress</h2>
+        <form id="decompress-form">
+          <label for="decompress-file">Upload a <code>.huf</code> file</label>
+          <input id="decompress-file" name="file" type="file" accept=".huf,application/octet-stream">
+          <button id="decompress-btn" type="submit">Decompress File</button>
+        </form>
+        <div id="decompress-result" class="result"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    function b64ToBlobUrl(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function fmtNum(n) {
+      return Number(n).toLocaleString();
+    }
+
+    const compressForm = document.getElementById("compress-form");
+    const compressResult = document.getElementById("compress-result");
+
+    compressForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("compress-file");
+      const textInput = document.getElementById("compress-text");
+      const verify = document.getElementById("verify-check").checked;
+
+      const fd = new FormData();
+      if (fileInput.files.length > 0) {
+        fd.append("file", fileInput.files[0]);
+      } else if (textInput.value.length > 0) {
+        fd.append("text", textInput.value);
+        fd.append("filename", "snippet.txt");
+      } else {
+        compressResult.className = "result visible error";
+        compressResult.textContent = "Choose a file or enter some text first.";
+        return;
+      }
+      fd.append("verify", verify ? "true" : "false");
+
+      const btn = document.getElementById("compress-btn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/compress", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+          compressResult.className = "result visible error";
+          compressResult.textContent = data.error || "Compression failed.";
+          return;
+        }
+
+        const url = b64ToBlobUrl(data.file_b64);
+        const ratioText = data.ratio === null
+          ? "n/a (empty)"
+          : `${data.ratio.toFixed(3)} (${data.saved_pct >= 0 ? data.saved_pct.toFixed(1) + "% saved" : (-data.saved_pct).toFixed(1) + "% larger"})`;
+        const zlibText = data.zlib_ratio === null ? "n/a" : `${data.zlib_ratio.toFixed(3)} (${fmtNum(data.zlib_bytes)} B)`;
+
+        let tableHtml = "";
+        if (data.codes && data.codes.length > 0) {
+          const rows = data.codes.map(c =>
+            `<tr><td>${escapeHtml(c.label)}</td><td>${fmtNum(c.freq)}</td><td>${escapeHtml(c.bits)}</td><td>${c.length}</td></tr>`
+          ).join("");
+          tableHtml = `
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Byte</th><th>Freq</th><th>Huffman Code</th><th>Bits</th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>`;
+        }
+
+        compressResult.className = "result visible";
+        compressResult.innerHTML = `
+          <div>
+            <strong>${escapeHtml(data.source_name)}</strong> &rarr; <strong>${escapeHtml(data.download_name)}</strong>
+            ${data.verified ? '<span class="badge">Round-trip verified</span>' : ""}
+          </div>
+          <div class="stats">
+            <div><span>Original:</span> ${fmtNum(data.original_bytes)} B</div>
+            <div><span>Compressed:</span> ${fmtNum(data.compressed_bytes)} B</div>
+            <div><span>Huff ratio:</span> ${ratioText}</div>
+            <div><span>zlib-9 ref:</span> ${zlibText}</div>
+          </div>
+          <a class="btn" href="${url}" download="${escapeHtml(data.download_name)}">Download ${escapeHtml(data.download_name)}</a>
+          ${tableHtml}
+        `;
+      } catch (err) {
+        compressResult.className = "result visible error";
+        compressResult.textContent = "Request failed: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    const decompressForm = document.getElementById("decompress-form");
+    const decompressResult = document.getElementById("decompress-result");
+
+    decompressForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("decompress-file");
+      if (fileInput.files.length === 0) {
+        decompressResult.className = "result visible error";
+        decompressResult.textContent = "Select a .huf file first.";
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("file", fileInput.files[0]);
+
+      const btn = document.getElementById("decompress-btn");
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/decompress", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+          decompressResult.className = "result visible error";
+          decompressResult.textContent = data.error || "Decompression failed.";
+          return;
+        }
+
+        const url = b64ToBlobUrl(data.file_b64);
+        decompressResult.className = "result visible";
+        decompressResult.innerHTML = `
+          <div>
+            <strong>${escapeHtml(data.source_name)}</strong> &rarr; <strong>${escapeHtml(data.download_name)}</strong>
+            <span class="badge">Restored</span>
+          </div>
+          <div class="stats">
+            <div><span>Compressed:</span> ${fmtNum(data.compressed_bytes)} B</div>
+            <div><span>Restored:</span> ${fmtNum(data.restored_bytes)} B</div>
+          </div>
+          <a class="btn" href="${url}" download="${escapeHtml(data.download_name)}">Download ${escapeHtml(data.download_name)}</a>
+        `;
+      } catch (err) {
+        decompressResult.className = "result visible error";
+        decompressResult.textContent = "Request failed: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
